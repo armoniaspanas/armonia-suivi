@@ -2401,6 +2401,7 @@ let authToken = '';
 let currentUser = null;
 let products = [];
 let qualityPoints = [];
+let qualitySections = ['SANITAIRES','BUREAUX_REUNION','ATELIERS'];
 let stockRows = [];
 let qualityRows = [];
 let movementRows = [];
@@ -2674,8 +2675,9 @@ function getSectionLabel(section) {
   const labels = {
     SANITAIRES:'Sanitaires',
     BUREAUX_REUNION:'Bureaux et salles de réunion',
-    ATELIERS:'Ateliers'
-  };
+    ATELIERS:'Ateliers',
+    AUDITORIUM:'Auditorium',
+    ACCUEIL_ESPACE:'Accueil et Espace intérieur'};
 
   const text = String(section || '');
   if (text.indexOf(',') >= 0) {
@@ -3956,6 +3958,14 @@ function initPhotoPickers() {
 
 function applyQualityOptions(data) {
   qualityPoints = data.points || [];
+  if (data.sections) {
+    qualitySections = data.sections;
+    const category = el('qualitySection');
+    const previous = category.value;
+    category.innerHTML = '<option value="">Choisir une catégorie</option>';
+    qualitySections.forEach(key => category.add(new Option(getSectionLabel(key), key)));
+    category.value = qualitySections.indexOf(previous) >= 0 ? previous : '';
+  }
 
   const select = el('qualitySite');
   select.innerHTML = '';
@@ -6243,7 +6253,7 @@ function drawQualityChart() {
 
   /* Toujours trois catégories séparées : Sanitaires, Bureaux et salles de réunion, Ateliers.
      Un ancien contrôle qui contenait plusieurs catégories compte dans chacune d'elles. */
-  const SECTIONS = ['SANITAIRES','BUREAUX_REUNION','ATELIERS'];
+  const SECTIONS = qualitySections;
   const groups = {};
   SECTIONS.forEach(key => { groups[key] = {sum:0,count:0}; });
 
@@ -6529,8 +6539,8 @@ function restoreSavedSession() {
   el('introLoader').hidden = false;
   document.body.classList.add('intro-active');
 
-  function showLogin() {
-    clearToken();
+  function showLogin(error) {
+    if (!/Connexion impossible|Serveur indisponible/.test(String(error && error.message))) clearToken();
     el('introOverlay').hidden = true;
     document.body.classList.remove('intro-active');
     document.documentElement.classList.remove('restoring');
