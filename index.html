@@ -2958,7 +2958,7 @@ function startAutoRefresh() {
   stopAutoRefresh();
   refreshTimer = setInterval(() => {
     if (authToken && !document.hidden && !ctx.needsSite) refreshData();
-  }, 120000);
+  }, 300000);
 }
 
 function stopAutoRefresh() {
