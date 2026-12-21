@@ -6556,7 +6556,8 @@ function restoreSavedSession() {
       lastUnread = null;
       currentModule = 'dashboard';
 
-      playIntroVideo();
+            el('introOverlay').hidden = true;
+      document.body.classList.remove('intro-active');
 
       el('loginPanel').style.display = 'none';
       document.documentElement.classList.remove('restoring');
