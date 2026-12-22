@@ -2957,6 +2957,7 @@ function refreshData(withOptions) {
     })
     .catch(error => {
       if (seq !== refreshSeq) return;
+            if (/Session expirée/.test(error.message)) { logout(); setStatus('loginStatus', error.message); return; }
       setStatus('lastRefresh','Actualisation impossible : ' + (error.message || 'erreur'));
     });
 }
@@ -4722,7 +4723,7 @@ function renderClaimKpis() {
 
   [
     ['',total,'Dossiers'],
-    ['orange',open,'En cours de traitement'],
+        ['orange',open,'Dossiers non réglés'],
     ['green',done,'Problèmes corrigés'],
     ['',average === null ? '—' : formatNumber(average) + ' j','Délai moyen de traitement']
   ].forEach(item => {
@@ -6137,7 +6138,7 @@ function drawStockChart() {
 
     const okLabel = makeEl('span');
     okLabel.appendChild(makeEl('span','dot ok'));
-    okLabel.append(g.normal + ' normal' + (g.normal > 1 ? 'aux' : ''));
+    okLabel.append(g.normal + (g.normal > 1 ? ' normaux' : ' normal'));
 
     const alertLabel = makeEl('span');
     alertLabel.appendChild(makeEl('span','dot alert'));
@@ -6563,8 +6564,7 @@ function restoreSavedSession() {
       lastUnread = null;
       currentModule = 'dashboard';
 
-      el('introOverlay').hidden = true;
-      document.body.classList.remove('intro-active');
+      playIntroVideo();
 
       el('loginPanel').style.display = 'none';
       document.documentElement.classList.remove('restoring');
@@ -6598,27 +6598,28 @@ restoreSavedSession();
 (function () {
   if (!window.ARMONIA_HOSTED) return;
 
-  // Anciennes versions : ce réglage pouvait cacher l'invitation pour toujours, même après désinstallation
-  try { localStorage.removeItem('ARMONIA_INSTALL_HIDE'); } catch (e) {}
-
+  const HIDE_KEY = 'ARMONIA_INSTALL_HIDE';
   const standalone =
     (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
     window.navigator.standalone === true;
 
-  // Application déjà ouverte comme une application installée : rien à proposer
   if (standalone) return;
 
-  /*
-   * « Plus tard » ne cache l'invitation que pendant la visite en cours :
-   * elle revient à chaque nouvelle ouverture du lien, tant que l'application n'est pas installée.
-   */
-  const LATER_KEY = 'ARMONIA_INSTALL_LATER';
-
-  function laterThisVisit() {
-    try { return sessionStorage.getItem(LATER_KEY) === '1'; } catch (e) { return false; }
+  function hiddenNow() {
+    try {
+      const v = localStorage.getItem(HIDE_KEY);
+      if (v === 'never') return true;
+      return !!v && Number(v) > Date.now();
+    } catch (e) { return false; }
   }
 
-  if (laterThisVisit()) return;
+  function hideFor(days) {
+    try {
+      localStorage.setItem(HIDE_KEY, days === 'never' ? 'never' : String(Date.now() + days * 86400000));
+    } catch (e) {}
+  }
+
+  if (hiddenNow()) return;
 
   const ua = navigator.userAgent || '';
   const isIOS = /iPhone|iPad|iPod/i.test(ua) ||
@@ -6628,17 +6629,13 @@ restoreSavedSession();
   let deferred = null;
   let bar = null;
 
-  function removeBar() {
+  function close(days) {
+    hideFor(days);
     if (bar) { bar.remove(); bar = null; }
   }
 
-  function later() {
-    try { sessionStorage.setItem(LATER_KEY, '1'); } catch (e) {}
-    removeBar();
-  }
-
   function show(message, withInstallButton) {
-    removeBar();
+    if (bar) bar.remove();
 
     bar = document.createElement('div');
     bar.id = 'installBar';
@@ -6668,19 +6665,26 @@ restoreSavedSession();
         deferred.prompt();
         deferred.userChoice.then(choice => {
           deferred = null;
-          // Rien n'est mémorisé : si l'application est désinstallée plus tard, l'invitation reviendra
-          if (choice && choice.outcome === 'accepted') removeBar();
+          if (choice && choice.outcome === 'accepted') close(3650);
+          else close(3);
         });
       });
       actions.appendChild(install);
     }
 
-    const dismiss = document.createElement('button');
-    dismiss.type = 'button';
-    dismiss.className = 'secondary small';
-    dismiss.textContent = withInstallButton ? 'Plus tard' : 'Compris';
-    dismiss.addEventListener('click', later);
-    actions.appendChild(dismiss);
+    const later = document.createElement('button');
+    later.type = 'button';
+    later.className = 'secondary small';
+    later.textContent = withInstallButton ? 'Plus tard' : 'Compris';
+    later.addEventListener('click', () => close(7));
+    actions.appendChild(later);
+
+    const never = document.createElement('button');
+    never.type = 'button';
+    never.className = 'install-link';
+    never.textContent = 'Ne plus afficher';
+    never.addEventListener('click', () => close('never'));
+    actions.appendChild(never);
 
     bar.append(icon, text, actions);
     document.body.appendChild(bar);
@@ -6692,7 +6696,7 @@ restoreSavedSession();
     show('Ajoutez ARMONIA sur votre écran d’accueil : accès direct en plein écran, comme une vraie application.', true);
   });
 
-  window.addEventListener('appinstalled', removeBar);
+  window.addEventListener('appinstalled', () => close(3650));
 
   window.addEventListener('load', () => {
     if (isIOS) {
