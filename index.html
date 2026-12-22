@@ -1756,6 +1756,12 @@
         print-color-adjust:exact;
       }
     }
+        #newClaimModal div:has(> canvas) { display:none !important; }
+    #newClaimModal .modal-panel > p.status,
+    #editModal .modal-panel > p.status,
+    #qualityAdminContent > p.status:not([id]),
+    #claimsSubtitle,
+    #eventFormHint { display:none !important; }
   </style>
 </head>
 
