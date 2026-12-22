@@ -2801,6 +2801,7 @@ function loadIntroVideo(onProgress) {
  */
 
 function playIntroVideo() {
+    el('introOverlay').hidden = true; document.body.classList.remove('intro-active'); return;
   const overlay = el('introOverlay');
   const video = el('introVideo');
   const loader = el('introLoader');
